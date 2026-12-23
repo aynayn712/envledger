@@ -71,4 +71,4 @@ CLI 集成测试需要先运行快速开始中的构建命令。
 
 ## 实现与许可证
 
-EnvLedger 采用 MIT 许可证，开发中使用了 Codex 辅助实现、测试和文档。MoonBit 生态已有 [EnvGuard-MBT](https://github.com/a2501016289-afk/envguard-mbt) 负责对照 `.env.example` 审计实际配置，[ConfigScope](https://github.com/Noverberrain/ConfigScope) 负责对比配置快照、检查候选值和消费者约束，[ComposeEnvAudit](https://github.com/cn-cheems/compose-env-audit) 检查 Compose 环境绑定。EnvLedger 的交付重点是只给定两份 dotenv 契约，求一个能被两版接受的配置，并将生成结果交回两版校验器复核。
+EnvLedger 采用 MIT 许可证，开发中使用了 Codex 辅助实现、测试和文档。MoonBit 生态已有 [EnvGuard-MBT](https://github.com/a2501016289-afk/envguard-mbt) 负责对照 `.env.example` 审计实际配置，[ConfigScope](https://github.com/Noverberrain/ConfigScope) 负责对比配置快照、检查候选值和消费者约束，[ComposeEnvAudit](https://github.com/cn-cheems/compose-env-audit) 检查 Compose 环境绑定。[EvoWitness](https://github.com/CJR-ai-nb/evowitness) 生成一版接受、另一版拒绝的 JSON 反例。EnvLedger 求解的是两份 dotenv 契约共同接受的配置，并将生成的 dotenv 样例交回两版校验器复核。
