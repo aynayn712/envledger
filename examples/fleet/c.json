@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "variables": {
+    "JOB_EVENT_FORMAT": { "type": "choice", "choices": ["json", "cbor"], "required": true }
+  }
+}
