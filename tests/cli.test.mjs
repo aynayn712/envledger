@@ -56,6 +56,27 @@ test('rollout produces a fixture validated by both versions or reports a blocker
   assert.deepEqual(JSON.parse(blocked.stdout).map(item => item.code), ['required_by_new_only']);
 });
 
+test('reports an irreducible fleet conflict even though each pair is compatible', () => {
+  const a = 'examples/fleet/a.json';
+  const b = 'examples/fleet/b.json';
+  const c = 'examples/fleet/c.json';
+  const observer = 'examples/fleet/observer.json';
+  for (const pair of [[a, b], [b, c], [c, a]]) {
+    assert.equal(run('rollout', ...pair).status, 0);
+  }
+  const blocked = run('--json', 'rollout', a, b, c, observer);
+  assert.equal(blocked.status, 1, blocked.stderr);
+  assert.deepEqual(JSON.parse(blocked.stdout).map(({ code, key, message }) => [code, key, message]), [
+    ['disjoint_rules', 'JOB_EVENT_FORMAT', 'No value satisfies versions 1, 2, 3'],
+  ]);
+  const impossible = run('fixture', a, b, c);
+  assert.equal(impossible.status, 1);
+  assert.equal(impossible.stdout, '');
+  const shared = run('fixture', a, b, observer);
+  assert.equal(shared.status, 0, shared.stderr);
+  assert.equal(shared.stdout, 'JOB_EVENT_FORMAT="msgpack"\n');
+});
+
 test('bad flags and unreadable or malformed input return exit code 2', () => {
   const directory = mkdtempSync(join(tmpdir(), 'envledger-test-'));
   try {
@@ -66,6 +87,8 @@ test('bad flags and unreadable or malformed input return exit code 2', () => {
     writeFileSync(badContract, '{"secret-value-in-invalid-json"');
     for (const result of [
       run('bogus', 'x', 'y'),
+      run('rollout', contract),
+      run('rollout', contract, contract, badContract),
       run('check', contract, missing),
       run('check', contract, invalid),
       run('check', badContract, 'examples/staging.env.sample'),

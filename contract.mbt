@@ -117,9 +117,11 @@ fn read_rule(name : String, node : Json) -> Rule raise ContractError {
       }
       let choices = []
       for option in options {
-        guard option is String(text) && !choices.contains(text) else {
+        guard option is String(text) &&
+          !text.contains("\u{0}") &&
+          !choices.contains(text) else {
           raise InvalidContract(
-            "\{name}: choices must contain distinct strings",
+            "\{name}: choices must contain distinct strings without NUL",
           )
         }
         choices.push(text)

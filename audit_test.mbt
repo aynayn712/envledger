@@ -39,6 +39,23 @@ test "reports stable ordered diagnostics and line locations without values" {
 }
 
 ///|
+test "finds a duplicate even if its first assignment has invalid syntax" {
+  let c = @envledger.parse_contract(
+    (
+      #|{"version":1,"variables":{"FLAG":{"type":"boolean"},"LABEL":{"type":"text"}}}
+    ),
+  )
+  let findings = @envledger.audit(
+    c, "FLAG=\"unclosed\nFLAG=true\nLABEL=before\u{0}after\n",
+  )
+  assert_eq(findings.map(f => f.code), [
+    "invalid_value_syntax", "duplicate_key", "invalid_value_syntax",
+  ])
+  assert_eq(findings.map(f => f.line), [Some(1), Some(2), Some(3)])
+  assert_false(findings[2].message.contains("before"))
+}
+
+///|
 test "integer endpoints are exact and unknown fields fail closed" {
   let c = @envledger.parse_contract(
     (

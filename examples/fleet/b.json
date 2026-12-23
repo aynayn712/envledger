@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "variables": {
+    "JOB_EVENT_FORMAT": { "type": "choice", "choices": ["msgpack", "cbor"], "required": true }
+  }
+}

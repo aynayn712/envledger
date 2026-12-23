@@ -1,13 +1,32 @@
 # EnvLedger
 
-EnvLedger 检查滚动部署时的新旧版本能否共享同一份 dotenv 配置。它比较两份强类型环境变量契约，定位使两版无法共存的字段。如果存在共同解，它可以生成一份合成样例，并用两版契约分别验证。检查在本地执行，诊断省略原始配置值。
+EnvLedger 检查滚动部署中的所有在役版本能否共用一份 dotenv 配置。它读取各版本的环境变量契约。有共同解时生成可交给各版本校验的合成样例。发生冲突时指出具体变量和造成冲突的版本组合。检查在本地执行，诊断省略原始配置值。
 
-## 快速开始
+## 复现三个版本同时部署的冲突
 
-安装 [MoonBit 工具链](https://www.moonbitlang.com/download/) 和 [Node.js 22+](https://nodejs.org/)。在仓库根目录构建命令行工具。
+三个版本的任务消费者各支持两种消息格式。任意两个版本都有一种共同格式，但三个版本一起运行时，没有一种格式能被全部接受。
+
+| 版本 | `JOB_EVENT_FORMAT` 支持值 |
+| --- | --- |
+| A | `json`、`msgpack` |
+| B | `msgpack`、`cbor` |
+| C | `json`、`cbor` |
+
+安装 [MoonBit](https://www.moonbitlang.com/download/) 和 [Node.js 22+](https://nodejs.org/)。在仓库根目录运行以下命令。
 
 ```sh
 moon build --target js --release
+node _build/js/release/build/cmd/envledger/envledger.js rollout examples/fleet/a.json examples/fleet/b.json examples/fleet/c.json examples/fleet/observer.json
+node _build/js/release/build/cmd/envledger/envledger.js fixture examples/fleet/a.json examples/fleet/b.json examples/fleet/observer.json
+```
+
+第一条检查命令退出码为 `1`，报告 `disjoint_rules JOB_EVENT_FORMAT: No value satisfies versions 1, 2, 3`。位置按参数顺序从 `1` 计数。第四份契约接受任意非空文本，因此没有出现在冲突组合中。第二条命令生成 `JOB_EVENT_FORMAT="msgpack"` 并以 `0` 退出。
+
+## 快速开始
+
+构建后，可直接校验一份配置文件。
+
+```sh
 node _build/js/release/build/cmd/envledger/envledger.js check examples/contract.json examples/staging.env.sample
 ```
 
@@ -33,8 +52,8 @@ node _build/js/release/build/cmd/envledger/envledger.js check examples/transitio
 | --- | --- |
 | `check CONTRACT INPUT` | 检查一个 dotenv 文件，定位格式错误和声明差异 |
 | `diff BEFORE AFTER` | 检查版本间删键、必填变化、类型变化、整数范围收窄和枚举选项减少 |
-| `rollout BEFORE AFTER` | 检查两份契约是否存在共同配置 |
-| `fixture BEFORE AFTER` | 将可被两份契约接受的合成 dotenv 写到标准输出 |
+| `rollout FIRST SECOND [MORE ...]` | 检查所有在役版本是否能共享一份配置 |
+| `fixture FIRST SECOND [MORE ...]` | 将所有版本都接受的合成 dotenv 写到标准输出 |
 | `--json` | 放在子命令前，输出 JSON 诊断数组 |
 
 退出码 `0` 表示检查通过，`1` 表示有诊断，`2` 表示文件读取、契约解析或参数错误。错误说明写到标准错误。
@@ -58,7 +77,11 @@ dotenv 输入采用单行 `KEY=VALUE`，支持可选的 `export`、BOM、LF、CR
 
 ## MoonBit 库
 
-核心接受字符串，CLI 负责文件读取和退出码。用 `parse_contract` 构建契约，再调用 `audit`、`breaking_changes` 或 `plan_rollout`。共同配置判定对两版必填键取并集，逐键求约束交集。整数按闭区间求交，枚举用另一侧的规则筛选。可选字段可以省略。库在 JS 和 Wasm GC 上执行，命令行入口使用 Node.js。
+核心接受字符串，CLI 负责文件读取和退出码。用 `parse_contract` 构建契约后，调用 `audit`、`breaking_changes`、`plan_rollout` 或 `plan_rollout_group`。求解时取所有版本必填键的并集，逐键求约束交集。整数按闭区间求交，布尔或枚举使用有限候选值筛选。各版均可选的变量可以省略。
+
+变量无解时，工具逐一尝试移除版本，保留仍足以造成冲突的一组版本。报告中的任一版本去掉后，该变量在剩余组合中就有解或可以被省略。不同输入顺序可能得到另一组不可再缩小的冲突。规则按变量独立定义，检查结果适用于声明的 dotenv 规则，生产凭据和跨字段业务逻辑由应用自行校验。
+
+库在 JS 和 Wasm GC 上执行，命令行入口使用 Node.js。测试对三个版本的 343 种有限枚举组合逐一穷举，与求解器结果比对，并验证每份生成的样例。
 
 ```sh
 moon check --target js --deny-warn
@@ -71,4 +94,4 @@ CLI 集成测试需要先运行快速开始中的构建命令。
 
 ## 实现与许可证
 
-EnvLedger 采用 MIT 许可证，开发中使用了 Codex 辅助实现、测试和文档。MoonBit 生态已有 [EnvGuard-MBT](https://github.com/a2501016289-afk/envguard-mbt) 负责对照 `.env.example` 审计实际配置，[ConfigScope](https://github.com/Noverberrain/ConfigScope) 负责对比配置快照、检查候选值和消费者约束，[ComposeEnvAudit](https://github.com/cn-cheems/compose-env-audit) 检查 Compose 环境绑定。[EvoWitness](https://github.com/CJR-ai-nb/evowitness) 生成一版接受、另一版拒绝的 JSON 反例。EnvLedger 求解的是两份 dotenv 契约共同接受的配置，并将生成的 dotenv 样例交回两版校验器复核。
+EnvLedger 采用 MIT 许可证，开发中使用了 Codex 辅助实现、测试和文档。MoonBit 生态已有 [EnvGuard-MBT](https://github.com/a2501016289-afk/envguard-mbt) 对照 `.env.example` 审计实际配置，[ConfigScope](https://github.com/Noverberrain/ConfigScope) 对比配置快照并校验消费者约束，[ComposeEnvAudit](https://github.com/cn-cheems/compose-env-audit) 检查 Compose 环境绑定。[EvoWitness](https://github.com/CJR-ai-nb/evowitness) 生成一版接受、另一版拒绝的 JSON 反例。[MoonContract](https://mooncakes.io/docs/JingLan0v0/contract%400.1.6) 对给定的 JSON 记录演练显式迁移。EnvLedger 的核心场景是多个在役版本共享同一份 dotenv，交付物是共同可用的合成配置，或足以解释无解的版本组合。

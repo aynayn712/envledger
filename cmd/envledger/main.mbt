@@ -30,8 +30,8 @@ let usage : String =
   #| Usage:
   #|   envledger [--json] check CONTRACT.json INPUT.env
   #|   envledger [--json] diff BEFORE.json AFTER.json
-  #|   envledger [--json] rollout BEFORE.json AFTER.json
-  #|   envledger fixture BEFORE.json AFTER.json
+  #|   envledger [--json] rollout FIRST.json SECOND.json [MORE.json ...]
+  #|   envledger fixture FIRST.json SECOND.json [MORE.json ...]
   #| Exit codes: 0 clean, 1 findings, 2 invalid input or usage.
 
 ///|
@@ -60,36 +60,30 @@ fn load_contract(
 }
 
 ///|
-fn run(
-  command : String,
-  first : String,
-  second : String,
-) -> Array[@ledger.Finding] raise CliError {
-  match command {
-    "check" =>
+fn run(params : ArrayView[String]) -> Array[@ledger.Finding] raise CliError {
+  match params {
+    ["check", first, second] =>
       @ledger.audit(
         load_contract(first, "contract"),
         load_file(second, "dotenv input"),
       )
-    "diff" =>
+    ["diff", first, second] =>
       @ledger.breaking_changes(
         load_contract(first, "old contract"),
         load_contract(second, "new contract"),
       )
-    "rollout" => rollout(first, second).blockers
+    ["rollout", _, _, ..] => rollout(params[1:]).blockers
     _ => raise InputError(usage)
   }
 }
 
 ///|
-fn rollout(
-  first : String,
-  second : String,
-) -> @ledger.RolloutPlan raise CliError {
-  @ledger.plan_rollout(
-    load_contract(first, "old contract"),
-    load_contract(second, "new contract"),
-  )
+fn rollout(paths : ArrayView[String]) -> @ledger.RolloutPlan raise CliError {
+  let contracts = []
+  for index, path in paths {
+    contracts.push(load_contract(path, "contract \{index + 1}"))
+  }
+  @ledger.plan_rollout_group(contracts[:])
 }
 
 ///|
@@ -99,8 +93,8 @@ fn main {
   let params = if as_json { args[1:] } else { args[:] }
   match params {
     ["--help"] | ["-h"] => println(usage)
-    ["fixture", first, second] if !as_json =>
-      try rollout(first, second) catch {
+    ["fixture", _, _, ..] if !as_json =>
+      try rollout(params[1:]) catch {
         InputError(message) => {
           write_error(message)
           exit_code(2)
@@ -117,8 +111,8 @@ fn main {
             }
           }
       }
-    [command, first, second] =>
-      try run(command, first, second) catch {
+    _ =>
+      try run(params) catch {
         InputError(message) => {
           write_error(message)
           exit_code(2)
@@ -148,9 +142,5 @@ fn main {
           }
         }
       }
-    _ => {
-      write_error(usage)
-      exit_code(2)
-    }
   }
 }
