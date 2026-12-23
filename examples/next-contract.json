@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "variables": {
+    "APP_MODE": { "type": "choice", "choices": ["staging", "production"], "required": true },
+    "DATABASE_URL": { "type": "text", "required": true },
+    "HTTP_PORT": { "type": "integer", "min": "1024", "max": "65535", "required": true },
+    "LOG_JSON": { "type": "boolean" },
+    "SERVICE_REGION": { "type": "text", "required": true }
+  }
+}
