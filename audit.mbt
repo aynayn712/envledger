@@ -88,6 +88,7 @@ fn parse_environment(
   findings : Array[Finding],
 ) -> Map[String, Entry] {
   let entries = Map([])
+  let seen = Map([])
   let content = if text.has_prefix("\u{feff}") { text[1:] } else { text[:] }
   let mut line_number = 0
   for raw in content.split("\n") {
@@ -118,7 +119,7 @@ fn parse_environment(
       )
       continue
     }
-    if entries.contains(key) {
+    if seen.contains(key) {
       findings.push(
         audit_finding(
           "duplicate_key", key, line, "Variable was already assigned",
@@ -126,9 +127,18 @@ fn parse_environment(
       )
       continue
     }
+    seen[key] = ()
     guard read_value(raw_value) is Some(value) else {
       findings.push(
         audit_finding("invalid_value_syntax", key, line, "Invalid quoted value"),
+      )
+      continue
+    }
+    if value.contains("\u{0}") {
+      findings.push(
+        audit_finding(
+          "invalid_value_syntax", key, line, "NUL is not valid in an environment variable",
+        ),
       )
       continue
     }
