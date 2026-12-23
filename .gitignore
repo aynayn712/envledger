@@ -1,0 +1,6 @@
+/_build/
+/target/
+/.mooncakes/
+.env
+.env.*
+!examples/*.env.sample
