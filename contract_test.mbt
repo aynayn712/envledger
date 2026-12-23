@@ -22,6 +22,7 @@ test "contract rejects ambiguous and out-of-range rules" {
     "{\"version\":1,\"variables\":{\"X\":{\"type\":\"text\",\"required\":\"true\"}}}",
     "{\"version\":1,\"variables\":{\"X\":{\"type\":\"text\",\"type\":\"boolean\"}}}",
     "{\"version\":1,\"variables\":{\"X\":{\"type\":\"choice\",\"choices\":[\"a\",\"a\"]}}}",
+    "{\"version\":1,\"variables\":{\"X\":{\"type\":\"choice\",\"choices\":[\"\\u0000\"]}}}",
     "{\"version\":1,\"variables\":{\"9bad\":{\"type\":\"text\"}}}",
   ]
   for text in invalid {
