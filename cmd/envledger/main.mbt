@@ -18,6 +18,10 @@ extern "js" fn write_error(message : String) -> Unit =
   #| message => console.error(message)
 
 ///|
+extern "js" fn write_output(message : String) -> Unit =
+  #| message => { process.stdout.write(message); }
+
+///|
 extern "js" fn exit_code(code : Int32) -> Unit =
   #| code => { process.exitCode = code; }
 
@@ -26,6 +30,8 @@ let usage : String =
   #| Usage:
   #|   envledger [--json] check CONTRACT.json INPUT.env
   #|   envledger [--json] diff BEFORE.json AFTER.json
+  #|   envledger [--json] rollout BEFORE.json AFTER.json
+  #|   envledger fixture BEFORE.json AFTER.json
   #| Exit codes: 0 clean, 1 findings, 2 invalid input or usage.
 
 ///|
@@ -70,8 +76,20 @@ fn run(
         load_contract(first, "old contract"),
         load_contract(second, "new contract"),
       )
+    "rollout" => rollout(first, second).blockers
     _ => raise InputError(usage)
   }
+}
+
+///|
+fn rollout(
+  first : String,
+  second : String,
+) -> @ledger.RolloutPlan raise CliError {
+  @ledger.plan_rollout(
+    load_contract(first, "old contract"),
+    load_contract(second, "new contract"),
+  )
 }
 
 ///|
@@ -81,6 +99,24 @@ fn main {
   let params = if as_json { args[1:] } else { args[:] }
   match params {
     ["--help"] | ["-h"] => println(usage)
+    ["fixture", first, second] if !as_json =>
+      try rollout(first, second) catch {
+        InputError(message) => {
+          write_error(message)
+          exit_code(2)
+        }
+      } noraise {
+        plan =>
+          match plan.fixture {
+            Some(text) => write_output(text)
+            None => {
+              write_error(
+                "No shared configuration. Run rollout to see blockers.",
+              )
+              exit_code(1)
+            }
+          }
+      }
     [command, first, second] =>
       try run(command, first, second) catch {
         InputError(message) => {
