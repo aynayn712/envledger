@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install MoonBit
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Check packages
+        run: |
+          moon check --target js --deny-warn
+          moon check --target wasm-gc --deny-warn
+      - name: Test library on JavaScript and Wasm GC
+        run: |
+          moon test --target js
+          moon test --target wasm-gc
+      - name: Build and exercise the CLI
+        run: |
+          moon build --target js --release
+          node --test tests/cli.test.mjs
