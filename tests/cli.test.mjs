@@ -37,6 +37,25 @@ test('comparison identifies three incompatible changes', () => {
   ]);
 });
 
+test('rollout produces a fixture validated by both versions or reports a blocker', () => {
+  const next = 'examples/transition-contract.json';
+  const result = run('fixture', contract, next);
+  assert.equal(result.status, 0, result.stderr);
+  const directory = mkdtempSync(join(tmpdir(), 'envledger-fixture-'));
+  try {
+    const file = join(directory, 'shared.env');
+    writeFileSync(file, result.stdout);
+    for (const version of [contract, next]) {
+      assert.equal(run('check', version, file).status, 0);
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  const blocked = run('--json', 'rollout', contract, 'examples/next-contract.json');
+  assert.equal(blocked.status, 1, blocked.stderr);
+  assert.deepEqual(JSON.parse(blocked.stdout).map(item => item.code), ['required_by_new_only']);
+});
+
 test('bad flags and unreadable or malformed input return exit code 2', () => {
   const directory = mkdtempSync(join(tmpdir(), 'envledger-test-'));
   try {
