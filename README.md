@@ -105,12 +105,12 @@ dotenv 输入采用单行 `KEY=VALUE`，支持可选的 `export`、BOM、LF、CR
 
 ```mbt
 test "shared deployment" {
-  let first = @ledger.parse_contract(
+  let old_text =
     #|{"version":1,"variables":{"PORT":{"type":"integer","min":"8000","required":true}}}
-  )
-  let second = @ledger.parse_contract(
+  let new_text =
     #|{"version":1,"variables":{"PORT":{"type":"integer","max":"8100","required":true}}}
-  )
+  let first = @ledger.parse_contract(old_text)
+  let second = @ledger.parse_contract(new_text)
   let shared = @ledger.plan_rollout(first, second).fixture.unwrap()
   assert_true(@ledger.audit(first, shared).is_empty())
   assert_true(@ledger.audit(second, shared).is_empty())
