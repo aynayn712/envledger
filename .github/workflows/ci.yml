@@ -28,3 +28,11 @@ jobs:
         run: |
           moon build --target js --release
           node --test tests/cli.test.mjs
+      - name: Verify the public source archive
+        run: |
+          moon package --list
+          unzip -q _build/publish/*.zip -d "$RUNNER_TEMP/envledger"
+          cd "$RUNNER_TEMP/envledger"
+          moon test --target wasm-gc
+          moon build --target js --release
+          node --test tests/cli.test.mjs
