@@ -14,8 +14,8 @@ priv struct Rule {
 
 ///|
 /// A version 1 environment contract. Use `parse_contract` to construct one.
-pub struct Contract {
-  priv rules : Map[String, Rule]
+struct Contract {
+  rules : Map[String, Rule]
 }
 
 ///|
