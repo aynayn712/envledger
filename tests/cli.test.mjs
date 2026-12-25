@@ -77,6 +77,41 @@ test('reports an irreducible fleet conflict even though each pair is compatible'
   assert.equal(shared.stdout, 'JOB_EVENT_FORMAT="msgpack"\n');
 });
 
+test('schedule emits ordered handoffs or an actionable failure without partial output', () => {
+  const fleet = ['a', 'b', 'c'].map(name => `examples/fleet/${name}.json`);
+  const result = run('--json', 'schedule', ...fleet);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout), {
+    windows: [{ first: 1, last: 2 }, { first: 2, last: 3 }],
+    blockers: [],
+  });
+  const folder = mkdtempSync(join(tmpdir(), 'envledger-handoff-'));
+  try {
+    for (const { first, last } of JSON.parse(result.stdout).windows) {
+      const versions = fleet.slice(first - 1, last);
+      const sample = run('fixture', ...versions);
+      assert.equal(sample.status, 0, sample.stderr);
+      const path = join(folder, 'shared.env');
+      writeFileSync(path, sample.stdout);
+      for (const version of versions) {
+        const check = run('check', version, path);
+        assert.equal(check.status, 0, check.stdout);
+      }
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+  const failed = run('--json', 'schedule', contract, 'examples/transition-contract.json', 'examples/next-contract.json', contract);
+  assert.equal(failed.status, 1, failed.stderr);
+  const report = JSON.parse(failed.stdout);
+  assert.deepEqual(report.windows, []);
+  assert.equal(report.blockers[0].key, 'SERVICE_REGION');
+  assert.match(report.blockers[0].message, /Versions 3 and 4/);
+  const invalid = run('schedule', contract);
+  assert.equal(invalid.status, 2);
+  assert.equal(invalid.stdout, '');
+});
+
 test('bad flags and unreadable or malformed input return exit code 2', () => {
   const directory = mkdtempSync(join(tmpdir(), 'envledger-test-'));
   try {
