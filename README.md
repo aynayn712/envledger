@@ -1,5 +1,7 @@
 # EnvLedger
 
+[![CI](https://github.com/aynayn712/envledger/actions/workflows/ci.yml/badge.svg)](https://github.com/aynayn712/envledger/actions/workflows/ci.yml) · [Mooncakes](https://mooncakes.io/docs/aynayn712/envledger) · [MIT](LICENSE)
+
 EnvLedger 检查滚动部署中的所有在役版本能否共用一份 dotenv 配置。它读取各版本的环境变量契约。有共同解时生成可交给各版本校验的合成样例。发生冲突时指出具体变量和造成冲突的版本组合。检查在本地执行，诊断省略原始配置值。
 
 ## 复现三个版本同时部署的冲突
@@ -21,6 +23,27 @@ node _build/js/release/build/cmd/envledger/envledger.js fixture examples/fleet/a
 ```
 
 第一条检查命令退出码为 `1`，报告 `disjoint_rules JOB_EVENT_FORMAT: No value satisfies versions 1, 2, 3`。位置按参数顺序从 `1` 计数。第四份契约接受任意非空文本，因此没有出现在冲突组合中。第二条命令生成 `JOB_EVENT_FORMAT="msgpack"` 并以 `0` 退出。
+
+## 把冲突变成分步升级计划
+
+上线顺序固定为 A、B、C 时，先让 A 和 B 使用共同支持的格式。等 A 下线、集群只运行 B 后，再切换到 B 和 C 都接受的格式，最后启动 C。一次命令可算出所需的最少配置阶段。
+
+```sh
+node _build/js/release/build/cmd/envledger/envledger.js --json schedule examples/fleet/a.json examples/fleet/b.json examples/fleet/c.json
+```
+
+```json
+{"windows":[{"first":1,"last":2},{"first":2,"last":3}],"blockers":[]}
+```
+
+版本编号按输入顺序从 1 开始，区间包含两端。下面的命令为每一段生成样例。第一个样例取 `msgpack`，第二个取 `cbor`。每份样例均可用 `check` 向对应的两个版本验证。
+
+```sh
+node _build/js/release/build/cmd/envledger/envledger.js fixture examples/fleet/a.json examples/fleet/b.json
+node _build/js/release/build/cmd/envledger/envledger.js fixture examples/fleet/b.json examples/fleet/c.json
+```
+
+求解器按输入顺序尽量延长当前区间。加入新版只会增加限制，下一段从当前区间的最后一个版本开始，保证交接时有一个版本可接受两份样例。任何相邻两版都无法共用配置时，工具返回阻塞点和退出码 `1`，并撤回部分方案。计划假设可以在交接时切换配置并重载服务。消费者实际读写的数据格式、跨字段约束和线上业务行为需要应用层另行验证。
 
 ## 快速开始
 
@@ -54,7 +77,8 @@ node _build/js/release/build/cmd/envledger/envledger.js check examples/transitio
 | `diff BEFORE AFTER` | 检查版本间删键、必填变化、类型变化、整数范围收窄和枚举选项减少 |
 | `rollout FIRST SECOND [MORE ...]` | 检查所有在役版本是否能共享一份配置 |
 | `fixture FIRST SECOND [MORE ...]` | 将所有版本都接受的合成 dotenv 写到标准输出 |
-| `--json` | 放在子命令前，输出 JSON 诊断数组 |
+| `schedule FIRST SECOND [MORE ...]` | 按指定版本顺序寻找配置阶段最少的升级方案 |
+| `--json` | 放在检查命令前，输出诊断数组。`schedule` 输出含 windows 和 blockers 的对象 |
 
 退出码 `0` 表示检查通过，`1` 表示有诊断，`2` 表示文件读取、契约解析或参数错误。错误说明写到标准错误。
 
@@ -77,6 +101,24 @@ dotenv 输入采用单行 `KEY=VALUE`，支持可选的 `export`、BOM、LF、CR
 
 ## MoonBit 库
 
+在使用方项目中运行 `moon add aynayn712/envledger@0.3.0`。在 `moon.pkg` 的 import 块加入 `"aynayn712/envledger" @ledger,`，然后使用如下示例。
+
+```mbt
+test "shared deployment" {
+  let first = @ledger.parse_contract(
+    #|{"version":1,"variables":{"PORT":{"type":"integer","min":"8000","required":true}}}
+  )
+  let second = @ledger.parse_contract(
+    #|{"version":1,"variables":{"PORT":{"type":"integer","max":"8100","required":true}}}
+  )
+  let shared = @ledger.plan_rollout(first, second).fixture.unwrap()
+  assert_true(@ledger.audit(first, shared).is_empty())
+  assert_true(@ledger.audit(second, shared).is_empty())
+}
+```
+
+`plan_deployment` 接受按发布顺序排列的契约，返回各阶段的首尾版本和阻塞原因。若所有在役版本必须同时在线，请用 `plan_rollout_group` 验证整组是否有共同配置。`diff` 对类型改变采取保守策略，即使新类型更宽松，也提示复核。
+
 核心接受字符串，CLI 负责文件读取和退出码。用 `parse_contract` 构建契约后，调用 `audit`、`breaking_changes`、`plan_rollout` 或 `plan_rollout_group`。求解时取所有版本必填键的并集，逐键求约束交集。整数按闭区间求交，布尔或枚举使用有限候选值筛选。各版均可选的变量可以省略。
 
 变量无解时，工具逐一尝试移除版本，保留仍足以造成冲突的一组版本。报告中的任一版本去掉后，该变量在剩余组合中就有解或可以被省略。不同输入顺序可能得到另一组不可再缩小的冲突。规则按变量独立定义，检查结果适用于声明的 dotenv 规则，生产凭据和跨字段业务逻辑由应用自行校验。
@@ -90,7 +132,11 @@ moon test --target wasm-gc
 node --test tests/cli.test.mjs
 ```
 
-CLI 集成测试需要先运行快速开始中的构建命令。
+CLI 集成测试需要先运行快速开始中的构建命令。测试还覆盖 2,401 种四版本枚举组合。独立的动态规划基准遍历所有连续区间，直接校验候选值，与升级计划逐一核对可行性和最少阶段数。
+
+## 复现环境与边界
+
+0.3.0 在 Windows 上使用 MoonBit 1.0.0-rc2 和 Node.js 24.24.0 验证，CI 使用 Linux 和 Node.js 22。核心逻辑只依赖 MoonBit 标准库。诊断包含变量名称。`fixture` 会输出契约中允许的枚举字面量，请使用合成数据编写演示契约。
 
 ## 实现与许可证
 
