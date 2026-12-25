@@ -4,6 +4,8 @@
 
 EnvLedger 检查滚动部署中的所有在役版本能否共用一份 dotenv 配置。它读取各版本的环境变量契约。有共同解时生成可交给各版本校验的合成样例。发生冲突时指出具体变量和造成冲突的版本组合。检查在本地执行，诊断省略原始配置值。
 
+[按 0.2.0 申报书复现三个场景](#proposal)
+
 ## 复现三个版本同时部署的冲突
 
 三个版本的任务消费者各支持两种消息格式。任意两个版本都有一种共同格式，但三个版本一起运行时，没有一种格式能被全部接受。
@@ -45,8 +47,48 @@ node _build/js/release/build/cmd/envledger/envledger.js fixture examples/fleet/b
 
 求解器按输入顺序尽量延长当前区间。加入新版只会增加限制，下一段从当前区间的最后一个版本开始，保证交接时有一个版本可接受两份样例。任何相邻两版都无法共用配置时，工具返回阻塞点和退出码 `1`，并撤回部分方案。计划假设可以在交接时切换配置并重载服务。消费者实际读写的数据格式、跨字段约束和线上业务行为需要应用层另行验证。
 
-## 快速开始
+<a id="proposal"></a>
 
+## 复现 0.2.0 申报书的三个场景（适用 0.3.0）
+
+安装 [MoonBit](https://www.moonbitlang.com/download/) 和 [Node.js 22+](https://nodejs.org/)，在仓库根目录构建一次。以下命令逐行运行。场景一和场景三的最后一条命令预期以 `1` 退出，表示成功检出问题。
+
+```sh
+moon build --target js --release
+```
+
+### 1. 部署前检查配置
+
+```sh
+node _build/js/release/build/cmd/envledger/envledger.js check examples/contract.json examples/broken.env.sample
+```
+
+应报告 5 项。第 1 行 `APP_MODE` 不在枚举中，第 2 行 `HTTP_PORT` 越界，第 3 行 `HTTP_P0RT` 拼写错误，第 5 行 `LOG_JSON` 重复赋值。缺失的 `DATABASE_URL` 在文件中没有对应行号。报告省略原始值。
+
+### 2. 为升级生成过渡配置
+
+用 `transition-contract.json` 将端口下限从 1 提高到 1024。以下命令会在构建目录写入或覆盖 `_build/shared.env`。
+
+```sh
+node _build/js/release/build/cmd/envledger/envledger.js fixture examples/contract.json examples/transition-contract.json > _build/shared.env
+node _build/js/release/build/cmd/envledger/envledger.js check examples/contract.json _build/shared.env
+node _build/js/release/build/cmd/envledger/envledger.js check examples/transition-contract.json _build/shared.env
+```
+
+生成的文件包含 `HTTP_PORT="1024"`，两次检查均输出 `No findings.`，退出码均为 `0`。`next-contract.json` 是另一个示例，它强制要求旧版拒绝的 `SERVICE_REGION`。
+
+### 3. 发现两两检查遗漏的冲突
+
+```sh
+node _build/js/release/build/cmd/envledger/envledger.js rollout examples/fleet/a.json examples/fleet/b.json
+node _build/js/release/build/cmd/envledger/envledger.js rollout examples/fleet/b.json examples/fleet/c.json
+node _build/js/release/build/cmd/envledger/envledger.js rollout examples/fleet/c.json examples/fleet/a.json
+node _build/js/release/build/cmd/envledger/envledger.js rollout examples/fleet/a.json examples/fleet/b.json examples/fleet/c.json
+```
+
+前三次均输出 `No findings.`，共同格式依次为 `msgpack`、`cbor`、`json`。最后一次输出 `disjoint_rules JOB_EVENT_FORMAT: No value satisfies versions 1, 2, 3`。
+
+## 其他校验示例
 构建后，可直接校验一份配置文件。
 
 ```sh
@@ -59,17 +101,6 @@ node _build/js/release/build/cmd/envledger/envledger.js check examples/contract.
 node _build/js/release/build/cmd/envledger/envledger.js --json check examples/contract.json examples/broken.env.sample
 node _build/js/release/build/cmd/envledger/envledger.js diff examples/contract.json examples/next-contract.json
 ```
-
-滚动部署时，先运行 `rollout` 查找共同配置的阻塞项。下面的变更收窄了端口范围，但两版仍可共享一份新配置。`fixture` 生成的样例通过两版检查。
-
-```sh
-node _build/js/release/build/cmd/envledger/envledger.js rollout examples/contract.json examples/transition-contract.json
-node _build/js/release/build/cmd/envledger/envledger.js fixture examples/contract.json examples/transition-contract.json > shared.env
-node _build/js/release/build/cmd/envledger/envledger.js check examples/contract.json shared.env
-node _build/js/release/build/cmd/envledger/envledger.js check examples/transition-contract.json shared.env
-```
-
-对 `next-contract.json` 执行 `rollout` 会报 `required_by_new_only`。新版强制要求 `SERVICE_REGION`，旧版的严格键策略拒绝该键，所以不存在能同时通过两版的文件。过渡版本把这个键设为可选，留出迁移窗口。合成值用于测试，生产环境的凭据和业务有效性由实际应用提供和验证。
 
 | 命令 | 用途 |
 | --- | --- |
