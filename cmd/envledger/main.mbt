@@ -31,6 +31,7 @@ let usage : String =
   #|   envledger [--json] check CONTRACT.json INPUT.env
   #|   envledger [--json] diff BEFORE.json AFTER.json
   #|   envledger [--json] rollout FIRST.json SECOND.json [MORE.json ...]
+  #|   envledger [--json] schedule FIRST.json SECOND.json [MORE.json ...]
   #|   envledger fixture FIRST.json SECOND.json [MORE.json ...]
   #| Exit codes: 0 clean, 1 findings, 2 invalid input or usage.
 
@@ -78,12 +79,19 @@ fn run(params : ArrayView[String]) -> Array[@ledger.Finding] raise CliError {
 }
 
 ///|
-fn rollout(paths : ArrayView[String]) -> @ledger.RolloutPlan raise CliError {
+fn load_versions(
+  paths : ArrayView[String],
+) -> Array[@ledger.Contract] raise CliError {
   let contracts = []
   for index, path in paths {
     contracts.push(load_contract(path, "contract \{index + 1}"))
   }
-  @ledger.plan_rollout_group(contracts[:])
+  contracts
+}
+
+///|
+fn rollout(paths : ArrayView[String]) -> @ledger.RolloutPlan raise CliError {
+  @ledger.plan_rollout_group(load_versions(paths)[:])
 }
 
 ///|
@@ -93,6 +101,32 @@ fn main {
   let params = if as_json { args[1:] } else { args[:] }
   match params {
     ["--help"] | ["-h"] => println(usage)
+    ["schedule", _, _, ..] =>
+      try load_versions(params[1:]) catch {
+        InputError(message) => {
+          write_error(message)
+          exit_code(2)
+        }
+      } noraise {
+        versions => {
+          let schedule = @ledger.plan_deployment(versions[:])
+          if as_json {
+            println(@json.to_json(schedule).stringify())
+          } else {
+            for window in schedule.windows {
+              println(
+                "Shared configuration for versions \{window.first}..\{window.last}",
+              )
+            }
+            for item in schedule.blockers {
+              println("\{item.code} \{item.key}: \{item.message}")
+            }
+          }
+          if !schedule.blockers.is_empty() {
+            exit_code(1)
+          }
+        }
+      }
     ["fixture", _, _, ..] if !as_json =>
       try rollout(params[1:]) catch {
         InputError(message) => {
