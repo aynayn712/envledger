@@ -49,7 +49,7 @@ node _build/js/release/build/cmd/envledger/envledger.js fixture examples/fleet/b
 
 <a id="proposal"></a>
 
-## 复现 0.2.0 申报书的三个场景（适用 0.3.0）
+## 复现 0.2.0 申报书的三个场景（适用 0.3.1）
 
 安装 [MoonBit](https://www.moonbitlang.com/download/) 和 [Node.js 22+](https://nodejs.org/)，在仓库根目录构建一次。以下命令逐行运行。场景一和场景三的最后一条命令预期以 `1` 退出，表示成功检出问题。
 
@@ -132,7 +132,7 @@ dotenv 输入采用单行 `KEY=VALUE`，支持可选的 `export`、BOM、LF、CR
 
 ## MoonBit 库
 
-在使用方项目中运行 `moon add aynayn712/envledger@0.3.0`。在 `moon.pkg` 的 import 块加入 `"aynayn712/envledger" @ledger,`，然后使用如下示例。
+复现申报场景时，在使用方项目中运行 `moon add aynayn712/envledger@0.3.1`。0.3.2 仅更新文档，两个版本的代码相同。在 `moon.pkg` 的 import 块加入 `"aynayn712/envledger" @ledger,`，然后使用如下示例。
 
 ```mbt
 test "shared deployment" {
@@ -167,7 +167,7 @@ CLI 集成测试需要先运行快速开始中的构建命令。测试还覆盖 
 
 ## 复现环境与边界
 
-0.3.0 在 Windows 上使用 MoonBit 1.0.0-rc2 和 Node.js 24.24.0 验证，CI 使用 Linux 和 Node.js 22。核心逻辑只依赖 MoonBit 标准库。诊断包含变量名称。`fixture` 会输出契约中允许的枚举字面量，请使用合成数据编写演示契约。
+0.3.1 在 Windows 上使用 MoonBit 1.0.0-rc2 和 Node.js 24.24.0 验证，CI 使用 Linux 和 Node.js 22。核心逻辑只依赖 MoonBit 标准库。诊断包含变量名称。`fixture` 会输出契约中允许的枚举字面量，请使用合成数据编写演示契约。
 
 ## 实现与许可证
 
