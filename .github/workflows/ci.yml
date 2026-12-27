@@ -2,6 +2,18 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      mac:
+        description: Run only the macOS checks on this runner
+        type: choice
+        required: true
+        default: macos-15
+        options:
+          - macos-15
+          - macos-26-intel
+          - macos-15-intel
+          - macos-26
 permissions:
   contents: read
 jobs:
@@ -9,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15-intel, windows-latest]
+        os: ${{ fromJSON(inputs.mac && format('["{0}"]', inputs.mac) || '["ubuntu-latest","macos-15","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
