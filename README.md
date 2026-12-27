@@ -6,6 +6,23 @@ EnvLedger 检查滚动部署中的所有在役版本能否共用一份 dotenv �
 
 [按 0.2.0 申报书复现三个场景](#proposal)
 
+## 一键演示：从冲突到可用配置
+
+安装 [MoonBit](https://www.moonbitlang.com/download/)（moonc 1.0.0-rc3 或更高）和 [Node.js 22+](https://nodejs.org/)。在仓库或解压后的源码包根目录运行：
+
+```sh
+node examples/demo.mjs
+```
+
+脚本自动构建 CLI，用仓库中的合成数据检查 A、B、C。前三行显示两两可用的消息格式。第四行指出三个版本同时运行时的冲突。最后两行展示分阶段生成的配置，每份都经过对应两个版本的实际校验：
+
+```text
+Verified A + B: JOB_EVENT_FORMAT="msgpack"
+Verified B + C: JOB_EVENT_FORMAT="cbor"
+```
+
+演示成功时退出码为 `0`。中间的冲突是预期结果。脚本结束时自动清理临时配置。
+
 ## 复现三个版本同时部署的冲突
 
 三个版本的任务消费者各支持两种消息格式。任意两个版本都有一种共同格式，但三个版本一起运行时，没有一种格式能被全部接受。
@@ -16,7 +33,7 @@ EnvLedger 检查滚动部署中的所有在役版本能否共用一份 dotenv �
 | B | `msgpack`、`cbor` |
 | C | `json`、`cbor` |
 
-安装 [MoonBit](https://www.moonbitlang.com/download/) 和 [Node.js 22+](https://nodejs.org/)。在仓库根目录运行以下命令。
+手动复现时，在仓库根目录运行以下命令。
 
 ```sh
 moon build --target js --release
@@ -49,7 +66,7 @@ node _build/js/release/build/cmd/envledger/envledger.js fixture examples/fleet/b
 
 <a id="proposal"></a>
 
-## 复现 0.2.0 申报书的三个场景（适用 0.3.1）
+## 复现 0.2.0 申报书的三个场景（适用 0.3.3）
 
 安装 [MoonBit](https://www.moonbitlang.com/download/) 和 [Node.js 22+](https://nodejs.org/)，在仓库根目录构建一次。以下命令逐行运行。场景一和场景三的最后一条命令预期以 `1` 退出，表示成功检出问题。
 
@@ -132,7 +149,7 @@ dotenv 输入采用单行 `KEY=VALUE`，支持可选的 `export`、BOM、LF、CR
 
 ## MoonBit 库
 
-复现申报场景时，在使用方项目中运行 `moon add aynayn712/envledger@0.3.1`。0.3.2 仅更新文档，两个版本的代码相同。在 `moon.pkg` 的 import 块加入 `"aynayn712/envledger" @ledger,`，然后使用如下示例。
+复现申报场景时，在使用方项目中运行 `moon add aynayn712/envledger@0.3.3`。在 `moon.pkg` 的 import 块加入 `"aynayn712/envledger" @ledger,`，然后使用如下示例。
 
 ```mbt
 test "shared deployment" {
@@ -167,7 +184,7 @@ CLI 集成测试需要先运行快速开始中的构建命令。测试还覆盖 
 
 ## 复现环境与边界
 
-0.3.1 在 Windows 上使用 MoonBit 1.0.0-rc2 和 Node.js 24.24.0 验证，CI 使用 Linux 和 Node.js 22。核心逻辑只依赖 MoonBit 标准库。诊断包含变量名称。`fixture` 会输出契约中允许的枚举字面量，请使用合成数据编写演示契约。
+0.3.3 在 Windows 上使用 MoonBit 1.0.0-rc3 和 Node.js 24.24.0 验证，CI 使用 Linux、macOS 和 Windows，Node.js 版本为 22。核心逻辑只依赖 MoonBit 标准库。诊断包含变量名称。`fixture` 会输出契约中允许的枚举字面量，请使用合成数据编写演示契约。
 
 ## 实现与许可证
 
