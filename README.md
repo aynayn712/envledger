@@ -184,7 +184,7 @@ CLI 集成测试需要先运行快速开始中的构建命令。测试还覆盖 
 
 ## 复现环境与边界
 
-0.3.3 在 Windows 上使用 MoonBit 1.0.0-rc3 和 Node.js 24.24.0 验证，CI 使用 Linux、macOS 和 Windows，Node.js 版本为 22。核心逻辑只依赖 MoonBit 标准库。诊断包含变量名称。`fixture` 会输出契约中允许的枚举字面量，请使用合成数据编写演示契约。
+0.3.3 在 Windows 上使用 MoonBit 1.0.0-rc3 和 Node.js 24.24.0 验证，每次推送和拉取请求都在 Linux 和 Windows 上使用 Node.js 22 执行检查、构建、演示和测试。需要单独验证 macOS 时，在 [GitHub Actions](https://github.com/aynayn712/envledger/actions/workflows/ci.yml) 选择 Run workflow，使用 macos-15 或 macos-26（Apple Silicon）。核心逻辑只依赖 MoonBit 标准库。诊断包含变量名称。`fixture` 会输出契约中允许的枚举字面量，请使用合成数据编写演示契约。
 
 ## 实现与许可证
 

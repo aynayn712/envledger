@@ -11,8 +11,6 @@ on:
         default: macos-15
         options:
           - macos-15
-          - macos-26-intel
-          - macos-15-intel
           - macos-26
 permissions:
   contents: read
@@ -21,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.mac && format('["{0}"]', inputs.mac) || '["ubuntu-latest","macos-15","windows-latest"]') }}
+        os: ${{ fromJSON(inputs.mac && format('["{0}"]', inputs.mac) || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -37,13 +35,15 @@ jobs:
         run: |
           moon check --target js --deny-warn
           moon check --target wasm-gc --deny-warn
-      - name: Test library on JavaScript and Wasm GC
+      - name: Test library on JavaScript, Wasm and Wasm GC
         run: |
           moon test --target js
+          moon test --target wasm
           moon test --target wasm-gc
       - name: Test optimized library
         run: |
           moon test --target js --release
+          moon test --target wasm --release
           moon test --target wasm-gc --release
       - name: Build and exercise the CLI
         run: |
